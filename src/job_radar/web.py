@@ -348,10 +348,21 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else PORT
+    # Windows (Hyper-V / WSL / Docker) reserves random port ranges at boot, and the port may be in use:
+    # try the next ones instead of crashing.
+    for candidate in [port, *range(9000, 9100)]:
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", candidate), Handler)
+            break
+        except OSError:
+            continue
+    else:
+        sys.exit(f"No free port found (tried {port} and 9000-9099). Pass one with --port 12345")
+    port = candidate
     print(f"Job Radar: http://localhost:{port}  (Ctrl+C to stop)")
     if "--no-browser" not in sys.argv:
         webbrowser.open(f"http://localhost:{port}")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    server.serve_forever()
 
 
 if __name__ == "__main__":
